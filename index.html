@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Noisy Wordle</title>
+  <link rel="stylesheet" href="./web/style.css">
+  <script defer src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+  <script defer src="./web/python-source.js"></script>
+  <script defer src="./web/hints.js"></script>
+  <script defer src="./web/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Noisy Wordle</h1>
+      <a href="./specification.html">Specification</a>
+    </header>
+    <p id="loading" role="status">Loading solver…</p>
+
+    <div id="interactive" class="workspace" hidden>
+      <div class="game-pane pane">
+        <div class="setup">
+          <label><span class="sr-only">Puzzle</span>
+            <select id="pool">
+              <option value="full">Full pool</option>
+              <option value="adversarial">Adversarial</option>
+            </select>
+          </label>
+          <label><span class="sr-only">Noise track</span><select id="preset"></select></label>
+          <label><span class="sr-only">Feedback source</span>
+            <select id="mode">
+              <option value="simulate">Simulated</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+          <button id="noise-info" type="button" class="hint" data-hint-button aria-label="Puzzle and noise settings">?</button>
+        </div>
+
+        <section class="game" aria-labelledby="move-title">
+          <h2 id="move-title" class="sr-only">Guess grid</h2>
+          <div id="history" class="board-history" aria-label="Previous guesses"></div>
+          <form id="observe">
+            <div id="draft" class="draft">
+              <div id="draft-tiles" class="tiles" aria-hidden="true"></div>
+            </div>
+            <div id="empty-rows" aria-hidden="true"></div>
+            <div id="keyboard" class="keyboard" aria-label="Letter keyboard"></div>
+            <div class="move-actions controls">
+              <input id="guess" type="text" inputmode="text" maxlength="5" pattern="[A-Za-z]{5}"
+                     autocomplete="off" autocapitalize="none" spellcheck="false" required
+                     placeholder="Type a guess" aria-label="Five-letter guess">
+              <label id="marks-field"><span class="sr-only">Feedback</span>
+                <input id="marks" type="text" inputmode="numeric" maxlength="5" pattern="[012]{5}"
+                       size="5" autocomplete="off" placeholder="01202" aria-describedby="marks-key"
+                       data-tip="Enter five marks: 0 absent, 1 misplaced, 2 correct position.">
+              </label>
+              <button id="make-guess" class="primary" type="submit">Guess</button>
+              <button id="submit-word" type="button" data-tip="Commit to this word as the final answer.">Submit</button>
+              <button id="clue-info" class="hint" type="button" data-hint-button
+                      aria-label="Feedback and keyboard guide"
+                      data-tip="Gray = absent, yellow = misplaced, green = correct position. Darker keys mean a letter is more likely to occur in the answer.">?</button>
+            </div>
+          </form>
+          <p id="marks-key" class="sr-only">0 absent, 1 misplaced, 2 correct position.</p>
+          <p id="result" class="message" role="status" hidden></p>
+          <p id="status" class="message" role="status"></p>
+          <div class="game-tools controls">
+            <button id="back" class="quiet" type="button">Undo</button>
+            <button id="restart" class="quiet" type="button">Restart</button>
+            <output id="step"></output>
+          </div>
+          <details id="noise-trace">
+            <summary>Reveal noise</summary>
+            <p>Answer: <code id="true-secret"></code></p>
+            <p id="trace-empty">No guesses yet.</p>
+            <table id="trace-table" hidden>
+              <thead><tr><th scope="col">Turn</th><th scope="col">Effective word</th><th scope="col">Noise</th></tr></thead>
+              <tbody id="trace-rows"></tbody>
+            </table>
+          </details>
+        </section>
+      </div>
+
+      <aside class="solver-pane pane" aria-label="Solver">
+        <section id="decision-section" aria-labelledby="decision-title">
+          <h2 id="decision-title">Solver</h2>
+          <div class="suggestion-line">
+            <div><span id="suggestion-action" class="meta"></span> <strong id="suggestion"></strong></div>
+            <button id="use-suggestion" type="button">Fill</button>
+          </div>
+          <p class="controls meta">
+            <button id="decision-branch" class="explain" type="button" data-hint-button></button>
+            <span id="decision-confidence" class="annotated" tabindex="0"></span>
+          </p>
+          <details id="scoring" hidden>
+            <summary id="scoring-summary">Scores &amp; factors</summary>
+            <table class="score-list">
+              <thead><tr><th scope="col">Guess</th><th scope="col">Score</th></tr></thead>
+              <tbody id="guess-scores"></tbody>
+            </table>
+            <table id="score-factors">
+              <caption id="factor-caption" aria-live="polite"></caption>
+              <thead><tr><th scope="col">Factor</th><th scope="col">Value</th><th scope="col">Weight</th><th scope="col">Contribution</th></tr></thead>
+              <tbody id="factor-rows"></tbody>
+              <tfoot><tr><th scope="row" colspan="3">Total score</th><td id="factor-total"></td></tr></tfoot>
+            </table>
+            <details id="buckets" hidden>
+              <summary>Feedback buckets</summary>
+              <table>
+                <thead><tr><th scope="col">Feedback</th><th scope="col">Mass</th><th scope="col" class="sr-only">Share</th><th scope="col">Words</th></tr></thead>
+                <tbody id="bucket-rows"></tbody>
+              </table>
+            </details>
+          </details>
+        </section>
+
+        <section aria-labelledby="posterior-title">
+          <div class="section-header">
+            <h2 id="posterior-title">Posterior</h2>
+            <p class="controls meta">
+              <span id="phase" tabindex="0" class="annotated"></span>
+              <span id="leader" tabindex="0" class="annotated"></span>
+            </p>
+          </div>
+          <table>
+            <caption id="posterior-caption" class="sr-only"></caption>
+            <thead><tr><th scope="col">Candidate</th><th colspan="2" scope="colgroup">Probability</th></tr></thead>
+            <tbody id="posterior"></tbody>
+          </table>
+          <p id="posterior-rest" class="meta" hidden></p>
+          <details id="inspection">
+            <summary>Feedback likelihood</summary>
+            <form id="inspect-form" class="controls">
+              <label><span class="sr-only">Candidate word</span>
+                <input id="inspect-word" list="inspect-suggestions" maxlength="5" pattern="[A-Za-z]{5}"
+                       required size="5" autocomplete="off" spellcheck="false">
+              </label>
+              <datalist id="inspect-suggestions"></datalist>
+              <button type="submit">Inspect</button>
+            </form>
+            <p id="inspection-status" class="message" role="status"></p>
+            <p id="likelihood-note" class="meta"></p>
+            <table id="likelihood-table" hidden>
+              <thead><tr><th scope="col">Radius</th><th scope="col">Matching / total</th><th scope="col">Likelihood</th></tr></thead>
+              <tbody id="likelihood"></tbody>
+            </table>
+            <p id="likelihood-weight" class="meta"></p>
+          </details>
+        </section>
+      </aside>
+    </div>
+
+    <div id="tooltip" role="tooltip" hidden></div>
+    <noscript>This page needs JavaScript to load the Python solver.</noscript>
+  </main>
+</body>
+</html>

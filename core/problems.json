@@ -1,0 +1,5 @@
+[
+  {"id": "track1", "title": "Track 1", "noise": {"p": 0, "q": 0, "K": 3}},
+  {"id": "track2", "title": "Track 2", "noise": {"p": 0.33, "q": 0.33, "K": 3}},
+  {"id": "track3", "title": "Track 3", "noise": {"p": 0.33, "q": 0.66, "K": 3}}
+]
