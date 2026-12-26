@@ -4,7 +4,7 @@ Noisy Wordle asks you to infer a fixed five-letter word when the feedback for ea
 
 [Play in the browser](https://dancingme0w.github.io/noisy_wordle/) · [Read the specification](https://dancingme0w.github.io/noisy_wordle/specification.html)
 
-Play with the full word pool or try Team 13's adversarial puzzle. The solver shows its posterior, breaks down each recommended guess score, and can reveal the simulated noise turn by turn.
+Play with the full word pool or try adversarial puzzle. The solver shows its posterior, breaks down each recommended guess score, and can reveal the simulated noise turn by turn.
 
 ## Solver
 
